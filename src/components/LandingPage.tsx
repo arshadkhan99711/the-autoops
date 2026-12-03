@@ -153,7 +153,7 @@ export function LandingPage({
               onClick={onExploreDashboard}
               className="px-4 py-2 rounded-lg bg-gradient-to-r from-blue-600 to-violet-600 hover:from-blue-500 hover:to-violet-500 text-white text-sm font-medium transition-all whitespace-nowrap shrink-0 cursor-pointer"
             >
-              {isAuthenticated ? 'Open Console' : 'Explore Dashboard'}
+              {isAuthenticated ? 'Open Console' : 'Sign In'}
             </button>
           </div>
         </div>

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   GoogleAuthProvider,
   createUserWithEmailAndPassword,
@@ -16,9 +16,15 @@ interface AuthModalProps {
   isOpen: boolean;
   onClose: () => void;
   initialMode?: 'login' | 'signup' | 'forgot';
+  promptMessage?: string | null;
 }
 
-export function AuthModal({ isOpen, onClose, initialMode = 'login' }: AuthModalProps) {
+export function AuthModal({
+  isOpen,
+  onClose,
+  initialMode = 'login',
+  promptMessage = null,
+}: AuthModalProps) {
   const [mode, setMode] = useState<'login' | 'signup' | 'forgot'>(initialMode);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -26,6 +32,14 @@ export function AuthModal({ isOpen, onClose, initialMode = 'login' }: AuthModalP
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (isOpen) {
+      setMode(initialMode);
+      setError(null);
+      setNotice(null);
+    }
+  }, [isOpen, initialMode]);
 
   if (!isOpen) return null;
 
@@ -93,7 +107,8 @@ export function AuthModal({ isOpen, onClose, initialMode = 'login' }: AuthModalP
                 {mode === 'forgot' && 'Reset workspace password'}
               </h2>
               <p className="text-xs text-slate-400 mt-1">
-                Secure RBAC workspace access, persisted incidents, and encrypted integrations.
+                {promptMessage ||
+                  'Secure RBAC workspace access, persisted incidents, and encrypted integrations.'}
               </p>
             </div>
           </div>

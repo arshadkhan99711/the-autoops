@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   onAuthStateChanged,
   sendEmailVerification,
@@ -91,7 +91,25 @@ export default function App() {
   const [sectionHistory, setSectionHistory] = useState<AppSection[]>([]);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
+  const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [authModalMode, setAuthModalMode] = useState<'login' | 'signup' | 'forgot'>('login');
+  const [authPromptMessage, setAuthPromptMessage] = useState<string | null>(null);
+  const pendingSectionRef = useRef<AppSection | null>(null);
+
+  const [firebaseUser, setFirebaseUser] = useState<FirebaseUser | null>(null);
+  const [authReady, setAuthReady] = useState(false);
+  const [profile, setProfile] = useState<UserProfile | null>(null);
+  const [privateAccount, setPrivateAccount] = useState<UserPrivateAccount | null>(null);
+  const [verificationSentNotice, setVerificationSentNotice] = useState(false);
+
   const navigateTo = (next: AppSection) => {
+    if (next !== 'home' && !firebaseUser) {
+      pendingSectionRef.current = next;
+      setAuthPromptMessage('Please sign in to access The Autoops workspace and live console.');
+      setAuthModalMode('login');
+      setAuthModalOpen(true);
+      return;
+    }
     if (section === next) return;
     setSectionHistory((prev) => [...prev.slice(-19), section]);
     setSection(next);
@@ -106,14 +124,6 @@ export default function App() {
     setSectionHistory((prev) => prev.slice(0, -1));
     setSection(previousSection);
   };
-  const [authModalOpen, setAuthModalOpen] = useState(false);
-  const [authModalMode, setAuthModalMode] = useState<'login' | 'signup' | 'forgot'>('login');
-
-  const [firebaseUser, setFirebaseUser] = useState<FirebaseUser | null>(null);
-  const [authReady, setAuthReady] = useState(false);
-  const [profile, setProfile] = useState<UserProfile | null>(null);
-  const [privateAccount, setPrivateAccount] = useState<UserPrivateAccount | null>(null);
-  const [verificationSentNotice, setVerificationSentNotice] = useState(false);
 
   const [cloudIncidents, setCloudIncidents] = useState<Incident[]>([]);
   const [cloudIntegrations, setCloudIntegrations] = useState<IntegrationItem[]>([]);
@@ -160,7 +170,28 @@ export default function App() {
       setFirebaseUser(user);
       setAuthReady(true);
 
-      if (!user || !user.emailVerified) {
+      if (!user) {
+        setProfile(null);
+        setPrivateAccount(null);
+        setCloudIncidents([]);
+        setCloudIntegrations([]);
+        setCloudDeployments([]);
+        setCloudAuditLogs([]);
+        setSectionHistory([]);
+        setSection('home');
+        return;
+      }
+
+      if (pendingSectionRef.current) {
+        const target = pendingSectionRef.current;
+        pendingSectionRef.current = null;
+        setAuthPromptMessage(null);
+        setAuthModalOpen(false);
+        setSectionHistory(['home']);
+        setSection(target);
+      }
+
+      if (!user.emailVerified) {
         setProfile(null);
         setPrivateAccount(null);
         setCloudIncidents([]);
@@ -753,14 +784,18 @@ export default function App() {
   };
 
   const handleSignOut = async () => {
+    pendingSectionRef.current = null;
+    setAuthPromptMessage(null);
     await signOut(auth);
     setMobileMenuOpen(false);
     setVerificationSentNotice(false);
+    setSectionHistory([]);
+    setSection('home');
   };
 
   const connectedIntegrationCount = integrations.filter((i) => i.status === 'Connected').length;
 
-  if (section === 'home') {
+  if (section === 'home' || !firebaseUser) {
     return (
       <>
         <LandingPage
@@ -770,6 +805,8 @@ export default function App() {
             if (firebaseUser) {
               navigateTo('dashboard');
             } else {
+              pendingSectionRef.current = 'dashboard';
+              setAuthPromptMessage('Create your account or sign in to open The Autoops console.');
               setAuthModalMode('signup');
               setAuthModalOpen(true);
             }
@@ -778,8 +815,15 @@ export default function App() {
         />
         <AuthModal
           isOpen={authModalOpen}
-          onClose={() => setAuthModalOpen(false)}
+          onClose={() => {
+            setAuthModalOpen(false);
+            setAuthPromptMessage(null);
+            if (!auth.currentUser) {
+              pendingSectionRef.current = null;
+            }
+          }}
           initialMode={authModalMode}
+          promptMessage={authPromptMessage}
         />
       </>
     );
